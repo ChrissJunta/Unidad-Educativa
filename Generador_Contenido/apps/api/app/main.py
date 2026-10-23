@@ -7,13 +7,29 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import CORS_ORIGINS
 from app.core.session import sweep_expired_sessions
-from app.routers import documents, generation, export
+from app.routers import activities, documents, export, generation, materials, usage
+
+
+import asyncio
+
+async def _periodic_session_sweep():
+    while True:
+        try:
+            sweep_expired_sessions()
+        except Exception:
+            pass
+        await asyncio.sleep(3600)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     sweep_expired_sessions()
-    yield
+    task = asyncio.create_task(_periodic_session_sweep())
+    try:
+        yield
+    finally:
+        task.cancel()
+
 
 
 app = FastAPI(
@@ -33,6 +49,10 @@ app.add_middleware(
 app.include_router(documents.router)
 app.include_router(generation.router)
 app.include_router(export.router)
+app.include_router(materials.router)
+app.include_router(activities.router)
+app.include_router(usage.router)
+
 
 
 @app.get("/health")
